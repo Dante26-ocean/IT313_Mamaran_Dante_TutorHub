@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'react';
 
 import {
-  View,
-  Text,
-  StyleSheet,
   FlatList,
-  TextInput,
   ScrollView,
-  StatusBar,
-  Alert,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from 'react-native';
 
 import SessionCard from '../components/SessionCard';
@@ -21,6 +19,10 @@ import {
   type CategoryFilter,
 } from '../utils/filterSessions';
 
+import type {
+  SessionsProps,
+} from '../navigation/types';
+
 const categories: CategoryFilter[] = [
   'All',
   'Programming',
@@ -30,22 +32,23 @@ const categories: CategoryFilter[] = [
   'Business',
 ];
 
-export default function SessionsScreen() {
-  const [searchText, setSearchText] = useState('');
+export default function SessionsScreen({
+  navigation,
+}: SessionsProps) {
+  const [query, setQuery] = useState('');
 
-  const [selectedCategory, setSelectedCategory] =
+  const [category, setCategory] =
     useState<CategoryFilter>('All');
 
-  const [sessionData, setSessionData] =
-    useState(sessions);
+  const [rows, setRows] = useState(sessions);
 
   const [refreshing, setRefreshing] =
     useState(false);
 
-  const filteredSessions = filterSessions(
-    sessionData,
-    searchText,
-    selectedCategory,
+  const results = filterSessions(
+    rows,
+    query,
+    category
   );
 
   useEffect(() => {
@@ -54,7 +57,7 @@ export default function SessionsScreen() {
     }
 
     const timer = setTimeout(() => {
-      setSessionData([...sessions]);
+      setRows([...sessions]);
       setRefreshing(false);
     }, 500);
 
@@ -62,22 +65,14 @@ export default function SessionsScreen() {
   }, [refreshing]);
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="light-content" />
-
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>
-          Sessions
-        </Text>
-      </View>
-
-      <View style={styles.searchSection}>
+    <View style={styles.screen}>
+      <View style={styles.filters}>
         <TextInput
-          style={styles.searchInput}
+          style={styles.search}
           placeholder="Search by subject or tutor..."
-          placeholderTextColor="#94A3B8"
-          value={searchText}
-          onChangeText={setSearchText}
+          placeholderTextColor="#64748B"
+          value={query}
+          onChangeText={setQuery}
           autoCapitalize="none"
           autoCorrect={false}
           returnKeyType="search"
@@ -87,33 +82,33 @@ export default function SessionsScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.categoryContainer}
           keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.chips}
         >
-          {categories.map((category) => (
+          {categories.map((label) => (
             <FilterChip
-              key={category}
-              label={category}
-              selected={selectedCategory === category}
-              onPress={() => setSelectedCategory(category)}
+              key={label}
+              label={label}
+              selected={category === label}
+              onPress={() => setCategory(label)}
             />
           ))}
         </ScrollView>
       </View>
 
       <FlatList
-        data={filteredSessions}
-        keyExtractor={(item) => item.id.toString()}
+        data={results}
+        keyExtractor={(item) => String(item.id)}
+        contentContainerStyle={styles.list}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.listContainer}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         refreshing={refreshing}
         onRefresh={() => setRefreshing(true)}
         ListHeaderComponent={
-          <Text style={styles.sessionCount}>
-            {filteredSessions.length}{' '}
-            {filteredSessions.length === 1
+          <Text style={styles.count}>
+            {results.length}{' '}
+            {results.length === 1
               ? 'session'
               : 'sessions'}{' '}
             available
@@ -124,19 +119,16 @@ export default function SessionsScreen() {
             session={item}
             booked={false}
             onPress={() =>
-              Alert.alert(
-                item.subject,
-                `${item.tutor}\n\n${item.description}`,
-              )
+              navigation.navigate('SessionDetails', {
+                sessionId: item.id,
+              })
             }
           />
         )}
         ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <Text style={styles.emptyText}>
-              No sessions match your search.
-            </Text>
-          </View>
+          <Text style={styles.empty}>
+            No sessions match your search.
+          </Text>
         }
       />
     </View>
@@ -144,70 +136,47 @@ export default function SessionsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
+  screen: {
     flex: 1,
     backgroundColor: '#F5F6FA',
   },
 
-  header: {
-    backgroundColor: '#1D1760',
-    paddingTop: (StatusBar.currentHeight ?? 48) + 16,
-    paddingBottom: 18,
-    paddingHorizontal: 20,
-  },
-
-  headerTitle: {
-    color: '#FFFFFF',
-    fontSize: 24,
-    fontWeight: '700',
-  },
-
-  searchSection: {
-    paddingTop: 16,
+  filters: {
     paddingHorizontal: 16,
+    paddingTop: 16,
   },
 
-  searchInput: {
+  search: {
+    height: 48,
     backgroundColor: '#FFFFFF',
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E0E3ED',
-    borderRadius: 12,
     paddingHorizontal: 16,
-    height: 48,
     fontSize: 14,
     color: '#1E293B',
   },
 
-  categoryContainer: {
-    paddingTop: 14,
-    paddingBottom: 12,
+  chips: {
+    paddingVertical: 14,
   },
 
-  listContainer: {
+  list: {
     paddingHorizontal: 16,
-    paddingBottom: 30,
+    paddingBottom: 24,
     flexGrow: 1,
   },
 
-  sessionCount: {
+  count: {
     color: '#64748B',
     fontSize: 13,
     fontWeight: '600',
     marginBottom: 12,
-    marginTop: 4,
   },
 
-  emptyContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 60,
-    paddingHorizontal: 20,
-  },
-
-  emptyText: {
-    fontSize: 15,
+  empty: {
     color: '#64748B',
     textAlign: 'center',
+    marginTop: 60,
   },
 });
